@@ -1,103 +1,116 @@
-# FrameFind — Movie Search Application
+# Assignment 11 – React Dashboard
 
-A small React application for searching movies with the OMDb API. It includes movie posters, full details, ratings, pagination and a favourites list saved in the browser.
+A small order-management analytics dashboard made with **React**, **Material UI**, and **Recharts**.
 
-## What is included
+## What's included
 
-- Search movies by title. Search waits briefly after typing (debouncing), so it does not send a request for every keystroke.
-- Open a movie to view its plot, year, genre, director, cast, release date and available ratings.
-- View the poster supplied by OMDb, with a fallback when a poster is unavailable.
-- Move through search results using pagination.
-- Add or remove favourites. Your list is saved in this browser with `localStorage` and remains after a refresh.
-- Responsive layout for laptop and mobile screens.
+- Revenue, Sales (units sold), Orders, and Customers summary cards
+- Monthly revenue and sales line chart
+- Order status pie chart
+- Recent orders table with coloured status labels
+- Filters for date range, category, and order status
+- Responsive layout for laptop, tablet, and mobile screens
+- Local sample data in `src/data/orders.js` (no backend or API key required)
 
 ## Before you start
 
-You need:
-
-- Node.js 20.19+ (or 22.12+).
-- npm, which is installed with Node.js.
-- An OMDb API key.
-
-You can check Node and npm in Terminal:
+Install **Node.js 18 or newer**. To check whether Node.js and npm are installed, open Terminal and run:
 
 ```bash
 node -v
 npm -v
 ```
 
-## Setup on macOS
+If either command is not recognised, install the LTS version of Node.js from https://nodejs.org/ and reopen Terminal / VS Code.
 
-1. Download and unzip the project.
-2. Open the extracted `movie-search-app` folder in Visual Studio Code.
-3. Open the built-in terminal in VS Code using **Terminal → New Terminal**.
-4. Install the project packages:
+## Run the project in VS Code
+
+1. Extract `assignment-11-react-dashboard.zip` to a normal folder (for example, Documents).
+2. Open **VS Code**.
+3. Select **File → Open Folder…** and choose the extracted `assignment-11-react-dashboard` folder. Choose the folder that contains `package.json`.
+4. Open **Terminal → New Terminal** in VS Code.
+5. Make sure the terminal is inside the project folder. The terminal path should end with `assignment-11-react-dashboard`.
+6. Install the project packages once:
 
    ```bash
    npm install
    ```
 
-5. Get an API key from the OMDb website: <https://www.omdbapi.com/apikey.aspx>.
-6. In the VS Code Explorer, find the file named `.env.example` in the project root. Make a copy of it and name the copy `.env` (the new filename is just `.env`, with no extra extension).
-7. Open `.env`. Replace the example text with your own key, keeping this exact format:
-
-   ```env
-   VITE_OMDB_API_KEY=your_actual_key_here
-   ```
-
-   Do not add quotation marks or spaces around the `=` sign. Save the file.
-
-8. Start the development server:
+7. Start the development server:
 
    ```bash
    npm run dev
    ```
 
-9. Terminal will show a local address, usually `http://localhost:5173/`. Command-click the address, or copy it into Chrome.
-10. Search for a title such as `Interstellar`. Open a result to see the details and ratings. Use the heart button to save a favourite.
+8. The terminal will show a local address, usually `http://localhost:5173/`. Open that address in Chrome.
+9. Keep the terminal running while you use the dashboard. To stop the server, click the terminal and press **Control + C**.
 
-## Important when changing the API key
+## What to test
 
-Vite reads `.env` when the development server starts. If you create or edit `.env` while the server is running, stop the server with **Control + C** in Terminal and run `npm run dev` again.
+1. Change **From date** or **To date**. The summary cards, charts, and recent-orders table should update.
+2. Select **Electronics**, **Fashion**, **Home**, or **Books** from the category filter.
+3. Select **Completed**, **Processing**, **Pending**, or **Cancelled** from the status filter.
+4. Combine more than one filter to see the results narrow down further.
+5. Click **Clear filters**. The full sample dataset should return.
+6. Hover over the line chart and pie chart to see the values.
+7. Resize the browser window to check the responsive layout.
 
-## Useful commands
+## Edit or add sample orders
 
-```bash
-npm run dev      # start the local development server
-npm run build    # create an optimized production build
-npm run preview  # preview the production build locally
+Open `src/data/orders.js`. Each order uses these fields:
+
+```js
+{
+  id: 'ORD-1049',
+  customer: 'New Customer',
+  email: 'new.customer@example.com',
+  product: 'Product Name',
+  category: 'Electronics',
+  date: '2026-12-16',
+  amount: 2500,
+  quantity: 1,
+  status: 'Completed'
+}
 ```
 
-Run `npm run build` before submitting the assignment to check that the project compiles.
+Use one of the existing categories and statuses so the filters and charts can include the order.
+
+## Create a production build
+
+Run:
+
+```bash
+npm run build
+```
+
+Vite creates the production-ready files in the `dist` folder. To preview that build locally, run:
+
+```bash
+npm run preview
+```
+
+## Common problems
+
+- **`npm: command not found`** – Node.js/npm is not installed or Terminal was not reopened after installation. Install Node.js LTS and try again.
+- **`package.json` not found** – the terminal is in the wrong folder. Use `cd` to enter the folder containing `package.json`, or reopen that folder in VS Code.
+- **Port 5173 is already in use** – Vite will normally offer another local port. Open the exact URL printed in the terminal.
+- **Changes are not visible** – save the file and refresh the browser. Vite usually refreshes the page automatically.
+- **A dependency error appears** – from the project folder, run `npm install` again. If needed, close the dev server first and restart with `npm run dev`.
 
 ## Project structure
 
 ```text
-movie-search-app/
-├── public/
-│   └── favicon.svg
-├── src/
-│   ├── App.jsx
-│   ├── main.jsx
-│   └── styles.css
-├── .env.example
-├── .gitignore
+assignment-11-react-dashboard/
 ├── index.html
 ├── package.json
 ├── vite.config.js
-└── README.md
+├── README.md
+└── src/
+    ├── App.jsx
+    ├── main.jsx
+    ├── styles.css
+    └── data/
+        └── orders.js
 ```
 
-## How the API is used
-
-- Search uses the OMDb `s` parameter with a page number.
-- Movie details use the movie's IMDb ID with the `i` parameter and request the full plot.
-- The app reads the `Search`, `totalResults`, `Poster`, `Ratings`, `imdbRating` and other fields returned by OMDb.
-
-The API key is used by the browser in this coursework version. Do not use this front-end setup as-is for a public production service where the key must remain private; a production app should call OMDb through a backend that keeps the key on the server.
-
-## Notes
-
-- Some titles do not have every rating source or a poster. In those cases the app shows `Not listed` or a poster fallback instead of breaking.
-- Favourites are stored in the current browser and device. They are not synced between browsers or accounts.
-- OMDb API access and results depend on the API key and the service's availability.
+**Note:** This assignment version uses local sample data. It does not connect to a real payment system, database, or order API.

@@ -1,449 +1,385 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
+import {
+  Avatar,
+  Box,
+  Button,
+  Chip,
+  Divider,
+  FormControl,
+  MenuItem,
+  Paper,
+  Select,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography
+} from '@mui/material';
+import DashboardRoundedIcon from '@mui/icons-material/DashboardRounded';
+import AttachMoneyRoundedIcon from '@mui/icons-material/AttachMoneyRounded';
+import ShoppingBagRoundedIcon from '@mui/icons-material/ShoppingBagRounded';
+import Inventory2RoundedIcon from '@mui/icons-material/Inventory2Rounded';
+import PeopleAltRoundedIcon from '@mui/icons-material/PeopleAltRounded';
+import FilterAltOutlinedIcon from '@mui/icons-material/FilterAltOutlined';
+import RestartAltRoundedIcon from '@mui/icons-material/RestartAltRounded';
+import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
+import {
+  CartesianGrid,
+  Cell,
+  Legend,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis
+} from 'recharts';
+import { orders, orderCategories, orderStatuses, statusColors } from './data/orders.js';
 
-const API_URL = 'https://www.omdbapi.com/';
-const API_KEY = import.meta.env.VITE_OMDB_API_KEY?.trim();
-const STORAGE_KEY = 'framefind-favourites-v1';
-const PAGE_SIZE = 10;
-const QUICK_SEARCHES = ['Interstellar', 'The Dark Knight', 'Dune'];
+const currency = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  maximumFractionDigits: 0
+});
 
-function readFavourites() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-    return Array.isArray(saved) ? saved : [];
-  } catch {
-    return [];
-  }
-}
+const compactCurrency = (value) => {
+  if (value >= 100000) return `₹${(value / 100000).toFixed(1)}L`;
+  if (value >= 1000) return `₹${(value / 1000).toFixed(0)}k`;
+  return `₹${value}`;
+};
 
-function posterUrl(poster) {
-  if (!poster || poster === 'N/A') return '';
-  return poster.startsWith('http://') ? poster.replace('http://', 'https://') : poster;
-}
+const formatDate = (dateString) => new Date(`${dateString}T00:00:00`).toLocaleDateString('en-IN', {
+  day: '2-digit', month: 'short', year: 'numeric'
+});
 
-function Icon({ name, size = 18, filled = false }) {
-  const common = {
-    width: size,
-    height: size,
-    viewBox: '0 0 24 24',
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 1.8,
-    strokeLinecap: 'round',
-    strokeLinejoin: 'round',
-    'aria-hidden': true,
-  };
-
-  if (name === 'search') return <svg {...common}><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>;
-  if (name === 'heart') return <svg {...common} fill={filled ? 'currentColor' : 'none'}><path d="M20.8 8.8c0 5.2-8.8 10.3-8.8 10.3S3.2 14 3.2 8.8A4.6 4.6 0 0 1 12 6.6a4.6 4.6 0 0 1 8.8 2.2Z"/></svg>;
-  if (name === 'close') return <svg {...common}><path d="m18 6-12 12M6 6l12 12"/></svg>;
-  if (name === 'chevron-left') return <svg {...common}><path d="m15 18-6-6 6-6"/></svg>;
-  if (name === 'chevron-right') return <svg {...common}><path d="m9 18 6-6-6-6"/></svg>;
-  if (name === 'film') return <svg {...common}><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4m-4 6h4m10-6h4m-4 6h4"/></svg>;
-  if (name === 'star') return <svg {...common} fill={filled ? 'currentColor' : 'none'}><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/></svg>;
-  if (name === 'external') return <svg {...common}><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg>;
-  return null;
-}
-
-function Poster({ src, title, className = '' }) {
-  const [failed, setFailed] = useState(false);
-  const image = posterUrl(src);
-
-  if (!image || failed) {
-    return (
-      <div className={`poster-fallback ${className}`} aria-label={`No poster available for ${title}`}>
-        <Icon name="film" size={30} />
-        <span>Poster unavailable</span>
-      </div>
-    );
-  }
-
+function StatCard({ title, value, note, icon, iconClass }) {
   return (
-    <img
-      className={className}
-      src={image}
-      alt={`${title} poster`}
-      loading="lazy"
-      onError={() => setFailed(true)}
+    <Paper className="stat-card" elevation={0}>
+      <Box className={`stat-icon ${iconClass}`}>{icon}</Box>
+      <Box className="stat-copy">
+        <Typography className="stat-title">{title}</Typography>
+        <Typography className="stat-value">{value}</Typography>
+        <Typography className="stat-note">{note}</Typography>
+      </Box>
+    </Paper>
+  );
+}
+
+function StatusChip({ status }) {
+  const color = statusColors[status] || '#667085';
+  return (
+    <Chip
+      size="small"
+      label={status}
+      className="status-chip"
+      sx={{
+        color,
+        backgroundColor: `${color}17`,
+        border: `1px solid ${color}35`
+      }}
     />
   );
 }
 
-function MovieCard({ movie, isFavourite, onOpen, onToggleFavourite }) {
+function TrendTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  const values = Object.fromEntries(payload.map((entry) => [entry.dataKey, entry.value]));
   return (
-    <article className="movie-card">
-      <button className="poster-button" type="button" onClick={() => onOpen(movie)} aria-label={`View details for ${movie.Title}`}>
-        <Poster src={movie.Poster} title={movie.Title} className="movie-poster" />
-        <span className="poster-view">View details</span>
-      </button>
-      <button
-        className={`favourite-button ${isFavourite ? 'is-active' : ''}`}
-        type="button"
-        onClick={() => onToggleFavourite(movie)}
-        aria-label={isFavourite ? `Remove ${movie.Title} from favourites` : `Add ${movie.Title} to favourites`}
-        title={isFavourite ? 'Remove from favourites' : 'Add to favourites'}
-      >
-        <Icon name="heart" filled={isFavourite} size={18} />
-      </button>
-      <div className="movie-card-info">
-        <button type="button" className="movie-title-button" onClick={() => onOpen(movie)}>{movie.Title}</button>
-        <div className="movie-card-meta"><span>{movie.Year}</span><span className="meta-dot">·</span><span>{movie.Type}</span></div>
-      </div>
-    </article>
+    <Paper className="chart-tooltip" elevation={3}>
+      <Typography className="tooltip-date">{label}</Typography>
+      {values.revenue !== undefined && <Typography className="tooltip-line">Revenue: <strong>{currency.format(values.revenue)}</strong></Typography>}
+      {values.sales !== undefined && <Typography className="tooltip-line">Units sold: <strong>{values.sales}</strong></Typography>}
+    </Paper>
   );
 }
 
-function RatingRow({ source, value }) {
+function StatusTooltip({ active, payload }) {
+  if (!active || !payload?.length) return null;
+  const item = payload[0];
   return (
-    <div className="rating-row">
-      <span>{source}</span>
-      <strong>{value || 'Not listed'}</strong>
-    </div>
+    <Paper className="chart-tooltip" elevation={3}>
+      <Typography className="tooltip-date">{item.name}</Typography>
+      <Typography className="tooltip-line"><strong>{item.value}</strong> orders</Typography>
+    </Paper>
   );
 }
 
-function MovieDetails({ movie, loading, error, isFavourite, onClose, onToggleFavourite }) {
-  useEffect(() => {
-    if (!movie) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [movie, onClose]);
+export default function App() {
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [category, setCategory] = useState('All');
+  const [status, setStatus] = useState('All');
 
-  if (!movie) return null;
+  const filteredOrders = useMemo(() => {
+    return orders.filter((order) => {
+      const matchesStart = !startDate || order.date >= startDate;
+      const matchesEnd = !endDate || order.date <= endDate;
+      const matchesCategory = category === 'All' || order.category === category;
+      const matchesStatus = status === 'All' || order.status === status;
+      return matchesStart && matchesEnd && matchesCategory && matchesStatus;
+    });
+  }, [startDate, endDate, category, status]);
 
-  const ratings = movie.Ratings || [];
-  const imdbRating = ratings.find((rating) => rating.Source === 'Internet Movie Database')?.Value || (movie.imdbRating && movie.imdbRating !== 'N/A' ? `${movie.imdbRating}/10` : 'Not listed');
-  const rottenTomatoes = ratings.find((rating) => rating.Source === 'Rotten Tomatoes')?.Value || 'Not listed';
-  const metacritic = ratings.find((rating) => rating.Source === 'Metacritic')?.Value || (movie.Metascore && movie.Metascore !== 'N/A' ? `${movie.Metascore}/100` : 'Not listed');
+  const totals = useMemo(() => {
+    const revenue = filteredOrders.reduce((sum, order) => sum + order.amount, 0);
+    const sales = filteredOrders.reduce((sum, order) => sum + order.quantity, 0);
+    const customers = new Set(filteredOrders.map((order) => order.email)).size;
+    return { revenue, sales, orderCount: filteredOrders.length, customers };
+  }, [filteredOrders]);
+
+  const trendData = useMemo(() => {
+    const grouped = new Map();
+    filteredOrders.forEach((order) => {
+      const date = new Date(`${order.date}T00:00:00`);
+      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+      if (!grouped.has(key)) {
+        grouped.set(key, {
+          month: date.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' }),
+          revenue: 0,
+          sales: 0,
+          sortKey: key
+        });
+      }
+      const month = grouped.get(key);
+      month.revenue += order.amount;
+      month.sales += order.quantity;
+    });
+    return [...grouped.values()].sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+  }, [filteredOrders]);
+
+  const statusData = useMemo(() => orderStatuses.map((name) => ({
+    name,
+    value: filteredOrders.filter((order) => order.status === name).length
+  })).filter((item) => item.value > 0), [filteredOrders]);
+
+  const recentOrders = useMemo(() => [...filteredOrders]
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
+    .slice(0, 8), [filteredOrders]);
+
+  const clearFilters = () => {
+    setStartDate('');
+    setEndDate('');
+    setCategory('All');
+    setStatus('All');
+  };
+
+  const dateRangeError = Boolean(startDate && endDate && startDate > endDate);
+  const displayedOrders = dateRangeError ? [] : filteredOrders;
+  const displayedRevenue = dateRangeError ? 0 : totals.revenue;
+  const displayedSales = dateRangeError ? 0 : totals.sales;
+  const displayedCustomers = dateRangeError ? 0 : totals.customers;
 
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section className="details-modal" role="dialog" aria-modal="true" aria-label={`${movie.Title} details`}>
-        <button className="modal-close" type="button" onClick={onClose} aria-label="Close details"><Icon name="close" /></button>
-        <div className="details-layout">
-          <div className="details-poster-wrap"><Poster src={movie.Poster} title={movie.Title} className="details-poster" /></div>
-          <div className="details-content">
-            <div className="eyebrow">MOVIE DETAILS</div>
-            <h2>{movie.Title}</h2>
-            <div className="details-meta">
-              {[movie.Year, movie.Rated, movie.Runtime, movie.Type].filter((value) => value && value !== 'N/A').map((value) => <span key={value}>{value}</span>)}
-            </div>
-            {loading && <p className="details-loading">Loading full details…</p>}
-            {error && <p className="inline-error">{error}</p>}
-            <p className="details-plot">{movie.Plot && movie.Plot !== 'N/A' ? movie.Plot : 'A plot summary is not available for this title.'}</p>
-            <div className="detail-facts">
-              <div><span>Genre</span><strong>{movie.Genre || '—'}</strong></div>
-              <div><span>Director</span><strong>{movie.Director || '—'}</strong></div>
-              <div><span>Cast</span><strong>{movie.Actors || '—'}</strong></div>
-              <div><span>Released</span><strong>{movie.Released || '—'}</strong></div>
-            </div>
-            <div className="ratings-panel">
-              <div className="ratings-heading"><Icon name="star" size={16} /> Ratings</div>
-              <RatingRow source="IMDb" value={imdbRating} />
-              <RatingRow source="Rotten Tomatoes" value={rottenTomatoes} />
-              <RatingRow source="Metacritic" value={metacritic} />
-            </div>
-            <div className="details-actions">
-              <button className={`button ${isFavourite ? 'button-muted' : 'button-primary'}`} type="button" onClick={() => onToggleFavourite(movie)}>
-                <Icon name="heart" filled={isFavourite} size={17} /> {isFavourite ? 'Remove from favourites' : 'Add to favourites'}
-              </button>
-              {movie.imdbID && <a className="imdb-link" href={`https://www.imdb.com/title/${movie.imdbID}/`} target="_blank" rel="noreferrer">Open IMDb <Icon name="external" size={15} /></a>}
-            </div>
-          </div>
-        </div>
-      </section>
-    </div>
-  );
-}
+    <Box className="app-shell">
+      <Box component="aside" className="sidebar">
+        <Box className="brand-row">
+          <Box className="brand-mark"><DashboardRoundedIcon /></Box>
+          <Typography className="brand-name">OrderDesk</Typography>
+        </Box>
+        <Typography className="sidebar-caption">WORKSPACE</Typography>
+        <Box className="nav-item active">
+          <DashboardRoundedIcon fontSize="small" />
+          <span>Overview</span>
+        </Box>
+        <Box className="sidebar-bottom">
+          <Box className="sidebar-mini-icon"><ReceiptLongRoundedIcon fontSize="small" /></Box>
+          <Typography className="sidebar-bottom-title">Order analytics</Typography>
+          <Typography className="sidebar-bottom-copy">A simple view of your store activity.</Typography>
+        </Box>
+      </Box>
 
-function Pagination({ page, totalPages, onChange }) {
-  if (totalPages <= 1) return null;
-  const pages = new Set([1, totalPages, page - 1, page, page + 1].filter((number) => number >= 1 && number <= totalPages));
-  const orderedPages = [...pages].sort((a, b) => a - b);
-  const controls = [];
-  orderedPages.forEach((number, index) => {
-    if (index > 0 && number - orderedPages[index - 1] > 1) controls.push('gap');
-    controls.push(number);
-  });
+      <Box component="main" className="main-content">
+        <Box className="topbar">
+          <Box>
+            <Typography className="eyebrow">DASHBOARD / OVERVIEW</Typography>
+            <Typography component="h1" className="page-title">Order overview</Typography>
+            <Typography className="page-subtitle">A quick look at what’s happening across your store.</Typography>
+          </Box>
+          <Box className="profile-area">
+            <Box className="profile-copy">
+              <Typography className="profile-name">Admin</Typography>
+              <Typography className="profile-role">Store manager</Typography>
+            </Box>
+            <Avatar className="profile-avatar">A</Avatar>
+          </Box>
+        </Box>
 
-  return (
-    <nav className="pagination" aria-label="Search result pages">
-      <button className="page-arrow" type="button" onClick={() => onChange(page - 1)} disabled={page === 1} aria-label="Previous page"><Icon name="chevron-left" /></button>
-      {controls.map((number, index) => number === 'gap'
-        ? <span className="page-gap" key={`gap-${index}`}>…</span>
-        : <button key={number} type="button" className={`page-number ${page === number ? 'current' : ''}`} onClick={() => onChange(number)} aria-current={page === number ? 'page' : undefined}>{number}</button>)}
-      <button className="page-arrow" type="button" onClick={() => onChange(page + 1)} disabled={page === totalPages} aria-label="Next page"><Icon name="chevron-right" /></button>
-    </nav>
-  );
-}
-
-function App() {
-  const [searchInput, setSearchInput] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [activeTab, setActiveTab] = useState('search');
-  const [results, setResults] = useState([]);
-  const [totalResults, setTotalResults] = useState(0);
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [favourites, setFavourites] = useState(readFavourites);
-  const [selectedMovie, setSelectedMovie] = useState(null);
-  const [detailsLoading, setDetailsLoading] = useState(false);
-  const [detailsError, setDetailsError] = useState('');
-  const requestNumber = useRef(0);
-  const detailController = useRef(null);
-  const totalPages = Math.min(100, Math.ceil(totalResults / PAGE_SIZE));
-  const favouriteIds = useMemo(() => new Set(favourites.map((movie) => movie.imdbID)), [favourites]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedQuery(searchInput.trim());
-      setPage(1);
-    }, 450);
-    return () => window.clearTimeout(timer);
-  }, [searchInput]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(favourites));
-  }, [favourites]);
-
-  useEffect(() => {
-    if (activeTab !== 'search' || !debouncedQuery) {
-      setResults([]);
-      setTotalResults(0);
-      setLoading(false);
-      setError('');
-      return undefined;
-    }
-
-    if (!API_KEY || API_KEY === 'PASTE_YOUR_OMDB_API_KEY_HERE') {
-      setResults([]);
-      setTotalResults(0);
-      setError('Add your OMDb API key in the .env file, then restart the app. The setup steps are in README.md.');
-      return undefined;
-    }
-
-    const controller = new AbortController();
-    const currentRequest = ++requestNumber.current;
-    setLoading(true);
-    setError('');
-
-    const params = new URLSearchParams({ apikey: API_KEY, s: debouncedQuery, type: 'movie', page: String(page) });
-    fetch(`${API_URL}?${params.toString()}`, { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`The movie service returned an error (${response.status}). Please try again.`);
-        return response.json();
-      })
-      .then((data) => {
-        if (currentRequest !== requestNumber.current) return;
-        if (data.Response === 'False') {
-          setResults([]);
-          setTotalResults(0);
-          setError(data.Error || 'No movies found. Try another title.');
-          return;
-        }
-        setResults(Array.isArray(data.Search) ? data.Search : []);
-        setTotalResults(Number(data.totalResults) || 0);
-      })
-      .catch((fetchError) => {
-        if (fetchError.name !== 'AbortError' && currentRequest === requestNumber.current) {
-          setError(fetchError.message || 'Could not load movies. Check your connection and try again.');
-          setResults([]);
-          setTotalResults(0);
-        }
-      })
-      .finally(() => {
-        if (currentRequest === requestNumber.current) setLoading(false);
-      });
-
-    return () => controller.abort();
-  }, [debouncedQuery, page, activeTab]);
-
-  useEffect(() => () => {
-    if (detailController.current) detailController.current.abort();
-  }, []);
-
-  const submitSearch = (event) => {
-    event.preventDefault();
-    setActiveTab('search');
-    setPage(1);
-    setDebouncedQuery(searchInput.trim());
-  };
-
-  const startQuickSearch = (term) => {
-    setSearchInput(term);
-    setDebouncedQuery(term);
-    setPage(1);
-    setActiveTab('search');
-  };
-
-  const toggleFavourite = (movie) => {
-    setFavourites((current) => current.some((item) => item.imdbID === movie.imdbID)
-      ? current.filter((item) => item.imdbID !== movie.imdbID)
-      : [{ ...movie }, ...current]);
-  };
-
-  const openDetails = async (movie) => {
-    setSelectedMovie(movie);
-    setDetailsError('');
-    setDetailsLoading(false);
-
-    if (!API_KEY || !movie.imdbID) return;
-    if (detailController.current) detailController.current.abort();
-    const controller = new AbortController();
-    detailController.current = controller;
-    setDetailsLoading(true);
-
-    try {
-      const params = new URLSearchParams({ apikey: API_KEY, i: movie.imdbID, plot: 'full' });
-      const response = await fetch(`${API_URL}?${params.toString()}`, { signal: controller.signal });
-      if (!response.ok) throw new Error(`Could not load details (${response.status}).`);
-      const data = await response.json();
-      if (data.Response === 'False') throw new Error(data.Error || 'Could not load movie details.');
-      setSelectedMovie(data);
-      setFavourites((current) => current.map((item) => item.imdbID === data.imdbID ? { ...item, ...data } : item));
-    } catch (fetchError) {
-      if (fetchError.name !== 'AbortError') setDetailsError(fetchError.message || 'Could not load full details.');
-    } finally {
-      if (!controller.signal.aborted) setDetailsLoading(false);
-    }
-  };
-
-  const closeDetails = () => {
-    if (detailController.current) detailController.current.abort();
-    setSelectedMovie(null);
-    setDetailsLoading(false);
-    setDetailsError('');
-  };
-
-  const showingFavourites = activeTab === 'favourites';
-  const visibleMovies = showingFavourites ? favourites : results;
-  const resultStart = totalResults === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
-  const resultEnd = Math.min(page * PAGE_SIZE, totalResults);
-
-  return (
-    <div className="app-shell">
-      <header className="topbar">
-        <a className="brand" href="#top" onClick={() => { setActiveTab('search'); setSearchInput(''); setDebouncedQuery(''); }} aria-label="FrameFind home">
-          <span className="brand-mark"><Icon name="film" size={20} /></span>
-          <span>frame<span className="brand-light">find</span></span>
-        </a>
-        <nav className="main-nav" aria-label="Main navigation">
-          <button type="button" className={activeTab === 'search' ? 'nav-link active' : 'nav-link'} onClick={() => setActiveTab('search')}>Discover</button>
-          <button type="button" className={activeTab === 'favourites' ? 'nav-link active' : 'nav-link'} onClick={() => setActiveTab('favourites')}>My favourites <span className="favourite-count">{favourites.length}</span></button>
-        </nav>
-        <div className="topbar-note">A little film inspiration</div>
-      </header>
-
-      <main id="top">
-        <section className="hero">
-          <div className="hero-copy">
-            <div className="eyebrow"><span className="eyebrow-line" /> THE MOVIE FINDER</div>
-            <h1>Find something<br /><em>worth watching.</em></h1>
-            <p>Search films, check the details and keep the ones you want to come back to.</p>
-          </div>
-          <div className="hero-side-note"><span>01</span><span>SEARCH · DISCOVER · SAVE</span></div>
-        </section>
-
-        <section className="search-section" aria-label="Movie search">
-          <form className="search-form" onSubmit={submitSearch}>
-            <Icon name="search" size={20} />
-            <input
-              type="search"
-              value={searchInput}
-              onChange={(event) => { setSearchInput(event.target.value); setActiveTab('search'); }}
-              placeholder="Search for a movie title…"
-              aria-label="Search for a movie"
+        <Paper className="filter-panel" elevation={0}>
+          <Box className="filter-heading">
+            <Box className="filter-heading-left">
+              <FilterAltOutlinedIcon fontSize="small" />
+              <Typography className="filter-title">Filter orders</Typography>
+            </Box>
+            <Button size="small" startIcon={<RestartAltRoundedIcon />} onClick={clearFilters} className="clear-button">
+              Clear filters
+            </Button>
+          </Box>
+          <Divider className="filter-divider" />
+          <Box className="filter-fields">
+            <TextField
+              label="From date"
+              type="date"
+              size="small"
+              value={startDate}
+              onChange={(event) => setStartDate(event.target.value)}
+              InputLabelProps={{ shrink: true }}
+              inputProps={{ max: endDate || undefined }}
+              fullWidth
             />
-            {searchInput && <button className="clear-search" type="button" onClick={() => { setSearchInput(''); setDebouncedQuery(''); setPage(1); }} aria-label="Clear search"><Icon name="close" size={17} /></button>}
-            <button className="search-submit" type="submit">Search</button>
-          </form>
-          <div className="search-hint">Try a title, then open any result to see its full details.</div>
-        </section>
+            <TextField
+              label="To date"
+              type="date"
+              size="small"
+              value={endDate}
+              onChange={(event) => setEndDate(event.target.value)}
+              InputLabelProps={{ shrink: true }}
+              inputProps={{ min: startDate || undefined }}
+              fullWidth
+            />
+            <FormControl size="small" fullWidth>
+              <Select value={category} onChange={(event) => setCategory(event.target.value)} displayEmpty inputProps={{ 'aria-label': 'Filter by category' }}>
+                <MenuItem value="All">All categories</MenuItem>
+                {orderCategories.map((item) => <MenuItem key={item} value={item}>{item}</MenuItem>)}
+              </Select>
+            </FormControl>
+            <FormControl size="small" fullWidth>
+              <Select value={status} onChange={(event) => setStatus(event.target.value)} displayEmpty inputProps={{ 'aria-label': 'Filter by status' }}>
+                <MenuItem value="All">All statuses</MenuItem>
+                {orderStatuses.map((item) => <MenuItem key={item} value={item}>{item}</MenuItem>)}
+              </Select>
+            </FormControl>
+          </Box>
+          {dateRangeError && <Typography className="filter-error">The start date must be earlier than or equal to the end date.</Typography>}
+        </Paper>
 
-        {activeTab === 'search' && !debouncedQuery && (
-          <section className="quick-searches">
-            <span>QUICK SEARCH</span>
-            {QUICK_SEARCHES.map((term) => <button type="button" key={term} onClick={() => startQuickSearch(term)}>{term} <span>↗</span></button>)}
-          </section>
-        )}
+        <Box className="section-heading">
+          <Typography component="h2" className="section-title">Performance at a glance</Typography>
+          <Typography className="section-note">Based on the selected filters</Typography>
+        </Box>
 
-        <section className="results-section">
-          <div className="section-heading">
-            <div>
-              <div className="eyebrow">{showingFavourites ? 'YOUR COLLECTION' : 'BROWSE THE DATABASE'}</div>
-              <h2>{showingFavourites ? 'My favourites' : debouncedQuery ? `Results for “${debouncedQuery}”` : 'Start with a search'}</h2>
-            </div>
-            {!showingFavourites && totalResults > 0 && !loading && <span className="result-count">{totalResults.toLocaleString()} titles found</span>}
-            {showingFavourites && <span className="result-count">{favourites.length} saved {favourites.length === 1 ? 'title' : 'titles'}</span>}
-          </div>
+        <Box className="stats-grid">
+          <StatCard title="Revenue" value={currency.format(displayedRevenue)} note="Total order value" icon={<AttachMoneyRoundedIcon />} iconClass="revenue-icon" />
+          <StatCard title="Sales" value={displayedSales.toLocaleString('en-IN')} note="Units sold" icon={<ShoppingBagRoundedIcon />} iconClass="sales-icon" />
+          <StatCard title="Orders" value={(dateRangeError ? 0 : totals.orderCount).toLocaleString('en-IN')} note="Orders in this view" icon={<Inventory2RoundedIcon />} iconClass="orders-icon" />
+          <StatCard title="Customers" value={displayedCustomers.toLocaleString('en-IN')} note="Unique customers" icon={<PeopleAltRoundedIcon />} iconClass="customers-icon" />
+        </Box>
 
-          {loading && <div className="loading-state"><span className="spinner" /> Looking through the database…</div>}
+        <Box className="charts-grid">
+          <Paper className="chart-panel" elevation={0}>
+            <Box className="panel-heading">
+              <Box>
+                <Typography component="h2" className="panel-title">Revenue & sales trend</Typography>
+                <Typography className="panel-subtitle">Monthly revenue and units sold</Typography>
+              </Box>
+              <Chip label="Line chart" size="small" className="chart-type-chip" />
+            </Box>
+            <Box className="chart-area">
+              {dateRangeError || trendData.length === 0 ? (
+                <Box className="empty-chart">No trend data for the selected filters.</Box>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={trendData} margin={{ top: 10, right: 12, left: 2, bottom: 2 }}>
+                    <CartesianGrid stroke="#edf0f4" strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fill: '#7a8494', fontSize: 12 }} dy={9} />
+                    <YAxis yAxisId="revenue" tickFormatter={compactCurrency} tickLine={false} axisLine={false} tick={{ fill: '#7a8494', fontSize: 11 }} width={58} />
+                    <YAxis yAxisId="sales" orientation="right" tickLine={false} axisLine={false} tick={{ fill: '#7a8494', fontSize: 11 }} width={32} />
+                    <Tooltip content={<TrendTooltip />} />
+                    <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ fontSize: 12, paddingBottom: 12 }} />
+                    <Line yAxisId="revenue" type="monotone" dataKey="revenue" name="Revenue" stroke="#315b8a" strokeWidth={2.7} dot={{ r: 3, fill: '#315b8a', strokeWidth: 0 }} activeDot={{ r: 5 }} />
+                    <Line yAxisId="sales" type="monotone" dataKey="sales" name="Units sold" stroke="#e39a39" strokeWidth={2.7} dot={{ r: 3, fill: '#e39a39', strokeWidth: 0 }} activeDot={{ r: 5 }} />
+                  </LineChart>
+                </ResponsiveContainer>
+              )}
+            </Box>
+          </Paper>
 
-          {!loading && error && <div className="message-state error-state"><strong>Something went wrong</strong><p>{error}</p></div>}
+          <Paper className="chart-panel status-panel" elevation={0}>
+            <Box className="panel-heading">
+              <Box>
+                <Typography component="h2" className="panel-title">Order status</Typography>
+                <Typography className="panel-subtitle">Current order breakdown</Typography>
+              </Box>
+              <Chip label="Pie chart" size="small" className="chart-type-chip" />
+            </Box>
+            <Box className="pie-area">
+              {dateRangeError || statusData.length === 0 ? (
+                <Box className="empty-chart">No orders to show.</Box>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={statusData} dataKey="value" nameKey="name" cx="50%" cy="46%" innerRadius={55} outerRadius={88} paddingAngle={3} stroke="none">
+                      {statusData.map((entry) => <Cell key={entry.name} fill={statusColors[entry.name]} />)}
+                    </Pie>
+                    <Tooltip content={<StatusTooltip />} />
+                    <Legend verticalAlign="bottom" align="center" iconType="circle" wrapperStyle={{ fontSize: 11, paddingTop: 8 }} />
+                  </PieChart>
+                </ResponsiveContainer>
+              )}
+            </Box>
+          </Paper>
+        </Box>
 
-          {!loading && !error && showingFavourites && favourites.length === 0 && (
-            <div className="empty-state">
-              <div className="empty-icon"><Icon name="heart" size={24} /></div>
-              <h3>Your list is empty for now.</h3>
-              <p>When you find a film you like, tap the heart on its poster to save it here.</p>
-              <button type="button" className="text-action" onClick={() => setActiveTab('search')}>Back to Discover <span>→</span></button>
-            </div>
-          )}
+        <Paper className="orders-panel" elevation={0}>
+          <Box className="orders-heading">
+            <Box>
+              <Typography component="h2" className="panel-title">Recent orders</Typography>
+              <Typography className="panel-subtitle">Latest orders matching your filters</Typography>
+            </Box>
+            <Chip label={`${displayedOrders.length} shown`} size="small" className="count-chip" />
+          </Box>
+          <TableContainer>
+            <Table size="small" className="orders-table" aria-label="Recent orders">
+              <TableHead>
+                <TableRow>
+                  <TableCell>Order ID</TableCell>
+                  <TableCell>Customer</TableCell>
+                  <TableCell>Product</TableCell>
+                  <TableCell>Category</TableCell>
+                  <TableCell>Date</TableCell>
+                  <TableCell align="right">Amount</TableCell>
+                  <TableCell>Status</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {recentOrders.length > 0 && !dateRangeError ? recentOrders.map((order) => (
+                  <TableRow hover key={order.id}>
+                    <TableCell className="order-id">{order.id}</TableCell>
+                    <TableCell>
+                      <Typography className="customer-name">{order.customer}</Typography>
+                      <Typography className="customer-email">{order.email}</Typography>
+                    </TableCell>
+                    <TableCell>{order.product}</TableCell>
+                    <TableCell>{order.category}</TableCell>
+                    <TableCell>{formatDate(order.date)}</TableCell>
+                    <TableCell align="right" className="amount-cell">{currency.format(order.amount)}</TableCell>
+                    <TableCell><StatusChip status={order.status} /></TableCell>
+                  </TableRow>
+                )) : (
+                  <TableRow>
+                    <TableCell colSpan={7} align="center" className="no-orders-cell">
+                      No orders found. Try changing or clearing the filters.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+          <Box className="table-footer">
+            <Typography>Showing up to 8 most recent orders</Typography>
+            <Typography>Sample dashboard data</Typography>
+          </Box>
+        </Paper>
 
-          {!loading && !error && !showingFavourites && !debouncedQuery && (
-            <div className="empty-state welcome-state">
-              <div className="empty-icon"><Icon name="film" size={25} /></div>
-              <h3>Your next movie night starts here.</h3>
-              <p>Search for a film above, or pick one of the quick searches to get going.</p>
-            </div>
-          )}
-
-          {!loading && !error && debouncedQuery && results.length === 0 && !showingFavourites && (
-            <div className="empty-state compact-empty"><h3>No movies found.</h3><p>Check the spelling or try a different title.</p></div>
-          )}
-
-          {!loading && visibleMovies.length > 0 && (
-            <div className="movie-grid">
-              {visibleMovies.map((movie) => (
-                <MovieCard
-                  key={movie.imdbID}
-                  movie={movie}
-                  isFavourite={favouriteIds.has(movie.imdbID)}
-                  onOpen={openDetails}
-                  onToggleFavourite={toggleFavourite}
-                />
-              ))}
-            </div>
-          )}
-
-          {!loading && !showingFavourites && results.length > 0 && (
-            <div className="results-footer">
-              <span>Showing {resultStart}–{resultEnd} of {totalResults.toLocaleString()}</span>
-              <Pagination page={page} totalPages={totalPages} onChange={setPage} />
-            </div>
-          )}
-        </section>
-      </main>
-
-      <footer className="footer">
-        <span className="footer-brand">framefind</span>
-        <span>Movie information provided by OMDb API.</span>
-        <span>Made for movie lovers.</span>
-      </footer>
-
-      <MovieDetails
-        movie={selectedMovie}
-        loading={detailsLoading}
-        error={detailsError}
-        isFavourite={selectedMovie ? favouriteIds.has(selectedMovie.imdbID) : false}
-        onClose={closeDetails}
-        onToggleFavourite={toggleFavourite}
-      />
-    </div>
+        <Box component="footer" className="page-footer">
+          <Typography>OrderDesk · React dashboard assignment</Typography>
+          <Typography>Built with Material UI and Recharts</Typography>
+        </Box>
+      </Box>
+    </Box>
   );
 }
-
-export default App;
